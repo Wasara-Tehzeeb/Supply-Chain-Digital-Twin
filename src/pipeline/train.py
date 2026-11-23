@@ -5,8 +5,7 @@ Order of operations per task (demand / supplier):
   2. Grid-search the primary RandomForest on VALIDATION; every candidate is
      an MLflow run with hyper-parameters, dataset hashes and metrics.
   3. Pick the best candidate by validation metric; report test metrics once.
-  4. Register it in the MLflow Model Registry (versioned, alias 'champion')
-     only if it beats the best baseline on validation.
+  4. Register it in the MLflow Model Registry as a candidate version.
 Writes reports/registered_metrics.json (used by `reproduce` to verify).
 """
 from __future__ import annotations
@@ -78,13 +77,16 @@ def _log_run(run_name, task, kind, params, data_tags, val_m, test_m=None,
         return run.info.run_id
 
 
-def _register(client, run_id, name, alias, metrics_tags) -> str:
+def _register(client, run_id, name, metrics_tags) -> str:
+    """Register a candidate model without promoting it to champion."""
     mv = mlflow.register_model(f"runs:/{run_id}/model", name)
-    client.set_registered_model_alias(name, alias, mv.version)
+
     for k, v in metrics_tags.items():
         client.set_model_version_tag(name, mv.version, k, str(v))
-    return str(mv.version)
 
+    client.set_model_version_tag(name, mv.version, "status", "candidate")
+
+    return str(mv.version)
 
 # ---------------------------------------------------------------- demand
 
@@ -197,7 +199,6 @@ def run_demand(p, data_tags, client) -> dict:
             client,
             selected_run_id,
             p["mlflow"]["demand_model_name"],
-            p["mlflow"]["alias"],
             {
                 "val_rmse": selected_val["rmse"],
                 "test_rmse": selected_test["rmse"],
@@ -369,7 +370,7 @@ def run_supplier(p, data_tags, client) -> dict:
             client,
             selected_run_id,
             p["mlflow"]["supplier_model_name"],
-            p["mlflow"]["alias"],
+
             {
                 "val_roc_auc": selected_val["roc_auc"],
                 "test_roc_auc": selected_test["roc_auc"],

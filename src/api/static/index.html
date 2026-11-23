@@ -1,0 +1,133 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supply Chain Digital Twin</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <div class="brand">SUPPLY CHAIN <span>DIGITAL TWIN</span></div>
+        <div class="status"><span class="dot"></span> API Connected</div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <p class="eyebrow">INTELLIGENT OPERATIONS PLATFORM</p>
+            <h1>Supply Chain <span>Intelligence</span></h1>
+            <p class="subtitle">Predict demand. Assess supplier risk. Make smarter decisions.</p>
+        </section>
+
+        <section class="grid">
+            <article class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">MODEL 01</p>
+                        <h2>Demand Forecast</h2>
+                    </div>
+                    <span class="tag">Regression</span>
+                </div>
+
+                <p class="description">Enter product demand history to forecast the next day's demand.</p>
+
+                <form id="demand-form">
+                    <div class="field-row">
+                        <label>Product ID
+                            <input type="number" name="product_id" value="1" min="1" required>
+                        </label>
+                        <label>Retailer ID
+                            <input type="number" name="retailer_id" value="1" min="1" required>
+                        </label>
+                    </div>
+
+                    <div class="field-row">
+                        <label>Day of Week (0–6)
+                            <input type="number" name="day_of_week" value="1" min="0" max="6" required>
+                        </label>
+                        <label>Month (1–12)
+                            <input type="number" name="month" value="4" min="1" max="12" required>
+                        </label>
+                    </div>
+
+                    <div class="field-row">
+                        <label>Day of Month
+                            <input type="number" name="day_of_month" value="1" min="1" max="31" required>
+                        </label>
+                        <label>Previous Day Demand
+                            <input type="number" name="lag_1" value="30" min="0" step="any" required>
+                        </label>
+                    </div>
+
+                    <div class="field-row">
+                        <label>Demand 7 Days Ago
+                            <input type="number" name="lag_7" value="28" min="0" step="any" required>
+                        </label>
+                        <label>7-Day Average
+                            <input type="number" name="rolling_mean_7" value="29" min="0" step="any" required>
+                        </label>
+                    </div>
+
+                    <button type="submit">Generate Forecast <span>?</span></button>
+                </form>
+                <div id="demand-result" class="result hidden" aria-live="polite"></div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">MODEL 02</p>
+                        <h2>Supplier Risk</h2>
+                    </div>
+                    <span class="tag">Classification</span>
+                </div>
+
+                <p class="description">Evaluate supplier and shipment conditions to estimate delay risk.</p>
+
+                <form id="supplier-form">
+                    <div class="field-row">
+                        <label>Supplier ID
+                            <input type="number" name="supplier_id" value="1" min="1" required>
+                        </label>
+                        <label>Reliability (0–1)
+                            <input type="number" name="supplier_reliability" value="0.9" min="0" max="1" step="any" required>
+                        </label>
+                    </div>
+
+                    <div class="field-row">
+                        <label>Expected Lead Time (days)
+                            <input type="number" name="expected_lead_time" value="5" min="0.01" step="any" required>
+                        </label>
+                        <label>Distance (km)
+                            <input type="number" name="distance_km" value="100" min="0" step="any" required>
+                        </label>
+                    </div>
+
+                    <div class="field-row">
+                        <label>Order Quantity
+                            <input type="number" name="order_quantity" value="50" min="1" required>
+                        </label>
+                        <label>Weather Severity
+                            <input type="number" name="weather_severity" value="1" min="0" required>
+                        </label>
+                    </div>
+
+                    <label>Traffic Level
+                        <input type="number" name="traffic_level" value="1" min="0" required>
+                    </label>
+
+                    <button type="submit">Assess Supplier Risk <span>?</span></button>
+                </form>
+                <div id="supplier-result" class="result hidden" aria-live="polite"></div>
+            </article>
+        </section>
+
+        <footer>
+            <p>SUPPLY CHAIN DIGITAL TWIN <span>•</span> ML-POWERED DECISION SUPPORT</p>
+            <p>Predictions are estimates, not guarantees.</p>
+        </footer>
+    </main>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
