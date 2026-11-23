@@ -1,8 +1,8 @@
 {
   "demand": {
     "task": "demand_forecast",
-    "registered_version": "5",
-    "run_id": "eda27d2bc6934b11be8c4c227948469c",
+    "registered_version": "6",
+    "run_id": "f282ac0608944aa3a131dd372304bb2f",
     "selected_model": "Ridge",
     "params": {
       "model": "Ridge",
@@ -35,8 +35,8 @@
   },
   "supplier": {
     "task": "supplier_delay",
-    "registered_version": "5",
-    "run_id": "a3e8525ba4c0406ea06d970c3927f24b",
+    "registered_version": "6",
+    "run_id": "bb18ad89bd47462ea013aed8c054e457",
     "selected_model": "LogisticRegression",
     "params": {
       "model": "LogisticRegression"
