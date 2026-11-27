@@ -6,5 +6,10 @@ pandas==3.0.5
 scikit-learn==1.9.1
 skops==0.16.0
 pydantic
+PyYAML==6.0.3
 
-httpx2
+httpx==0.29.0
+
+# API monitoring
+prometheus-fastapi-instrumentator==8.1.0
+prometheus-client==0.26.0

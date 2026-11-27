@@ -37,3 +37,19 @@ dvc_storage/
 # OS
 .DS_Store
 Thumbs.db
+
+# Monitoring runtime logs
+monitoring/prediction_logs/
+monitoring/alert_notifications.jsonl
+
+# Evidently generated monitoring artifacts
+monitoring/drift_reports/
+monitoring/reference_data/
+
+# Generated simulation artifacts
+monitoring/simulation_logs/
+monitoring/simulation_reports/
+
+# Generated drift alert state
+monitoring/drift_alert_state.json
+monitoring/drift_alert_state.tmp

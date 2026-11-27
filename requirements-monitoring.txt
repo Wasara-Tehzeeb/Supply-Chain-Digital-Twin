@@ -1,0 +1,11 @@
+# Shared API and model dependencies
+-r requirements-api.txt
+
+# Drift monitoring
+evidently==0.7.23
+
+# Webhook notifications
+httpx==0.29.0
+
+# Model metadata and configuration
+PyYAML==6.0.3

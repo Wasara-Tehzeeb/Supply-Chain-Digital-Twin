@@ -1,0 +1,12 @@
+apiVersion: 1
+contactPoints:
+    - orgId: 1
+      name: Supply Chain Webhook
+      receivers:
+        - uid: ag5l7a6c1iccge
+          type: webhook
+          settings:
+            httpMethod: POST
+            maxAlerts: "0"
+            url: http://host.docker.internal:8002/alerts
+          disableResolveMessage: false
