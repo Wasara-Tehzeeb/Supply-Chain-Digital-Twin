@@ -1,8 +1,39 @@
+# Git
 .git
+
+# Python environment and cache
 .venv
-__pycache__
+**/__pycache__
+**/*.pyc
+.pytest_cache
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# MLflow artifacts
 mlruns
 mlartifacts
 mlflow.db
+
+# DVC local storage
+.dvc/cache
+dvc_storage
+
+# Generated datasets
 data/raw
 data/processed
+
+# Generated monitoring data
+monitoring/prediction_logs/
+monitoring/reference_data/
+monitoring/drift_reports/
+monitoring/simulation_logs/
+monitoring/simulation_reports/
+monitoring/drift_alert_state.json
+monitoring/drift_alert_state.tmp
+monitoring/alert_notifications.jsonl
+
+# IDE configuration
+.vscode

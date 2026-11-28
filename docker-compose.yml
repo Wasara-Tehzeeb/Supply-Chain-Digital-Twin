@@ -1,0 +1,141 @@
+name: supply-chain-digital-twin
+
+services:
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: supply-chain-api:local
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      PREDICTION_LOG_DIR: /app/monitoring/prediction_logs
+    volumes:
+      - prediction_logs:/app/monitoring/prediction_logs
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deployment/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./deployment/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana-dashboard.json:/var/lib/grafana/dashboards/grafana-dashboard.json:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+      webhook:
+        condition: service_healthy
+    restart: unless-stopped
+
+  webhook:
+    build:
+      context: .
+      dockerfile: Dockerfile.monitoring
+    image: supply-chain-monitoring:local
+    command:
+      - python
+      - -m
+      - uvicorn
+      - monitoring.webhook_receiver:app
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8002"
+    environment:
+      ALERT_NOTIFICATION_FILE: /app/monitoring/notifications/alert_notifications.jsonl
+    volumes:
+      - alert_notifications:/app/monitoring/notifications
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  reference-init:
+    image: supply-chain-monitoring:local
+    build:
+      context: .
+      dockerfile: Dockerfile.monitoring
+    command:
+      - sh
+      - -c
+      - |
+        python -m src.pipeline.generate_data &&
+        python -m src.pipeline.prepare &&
+        python -m monitoring.prepare_reference
+    volumes:
+      - reference_data:/app/monitoring/reference_data
+    restart: "no"
+
+  drift-monitoring:
+    image: supply-chain-monitoring:local
+    command:
+      - python
+      - -m
+      - monitoring.drift_scheduler
+      - --interval
+      - "300"
+    environment:
+      PREDICTION_LOG_DIR: /app/monitoring/prediction_logs
+      DRIFT_REPORT_DIR: /app/monitoring/drift_reports
+      DRIFT_MONITORING_ENV: normal
+      DRIFT_ALERT_STATE_FILE: /app/monitoring/alert_state/drift_alert_state.json
+      DRIFT_WEBHOOK_URL: http://webhook:8002/alerts
+    volumes:
+      - prediction_logs:/app/monitoring/prediction_logs:ro
+      - reference_data:/app/monitoring/reference_data:ro
+      - drift_reports:/app/monitoring/drift_reports
+      - alert_state:/app/monitoring/alert_state
+    depends_on:
+      api:
+        condition: service_healthy
+      webhook:
+        condition: service_healthy
+      reference-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  prediction_logs:
+  prometheus_data:
+  grafana_data:
+  alert_notifications:
+  drift_reports:
+  alert_state:
+  reference_data:

@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -14,7 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 REFERENCE_DIR = ROOT / "monitoring" / "reference_data"
 
-API_URL = "http://127.0.0.1:8003"
+API_URL = os.getenv(
+    "SIMULATION_API_URL",
+    "http://127.0.0.1:8003"
+).rstrip("/")
 
 SAMPLES_PER_MODEL = 300
 

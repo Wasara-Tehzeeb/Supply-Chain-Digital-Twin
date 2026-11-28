@@ -1,0 +1,35 @@
+FROM python:3.13-slim
+
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /app
+
+# Install monitoring dependencies
+COPY requirements-api.txt .
+COPY requirements-monitoring.txt .
+
+RUN pip install --no-cache-dir -r requirements-monitoring.txt
+
+# Copy monitoring and application source code
+COPY monitoring/ ./monitoring/
+COPY src/ ./src/
+
+# Copy exported champion models
+COPY models/serving/ ./models/serving/
+
+# Copy pipeline configuration
+COPY params.yaml .
+
+# Create monitoring directories
+RUN mkdir -p /app/monitoring/prediction_logs \
+    /app/monitoring/reference_data \
+    /app/monitoring/drift_reports
+
+# Default monitoring configuration
+ENV PREDICTION_LOG_DIR=/app/monitoring/prediction_logs
+ENV DRIFT_REPORT_DIR=/app/monitoring/drift_reports
+ENV DRIFT_MONITORING_ENV=normal
+
+# Run automated drift monitoring
+CMD ["python", "-m", "monitoring.drift_scheduler"]

@@ -1,0 +1,191 @@
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: Supply Chain API Alerts
+      folder: Supply Chain Monitoring
+      interval: 1m
+      rules:
+        - uid: bg5l2r6yxzf28b
+          title: API Down
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: bg5ktm6qzrojkd
+              model:
+                editorMode: code
+                expr: up{job="supply-chain-api"}
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: ad65x65
+          panelId: 1
+          noDataState: Alerting
+          execErrState: Error
+          for: 1m
+          annotations:
+            __dashboardUid__: ad65x65
+            __panelId__: "1"
+            description: |-
+                Prometheus cannot reach the Supply Chain Digital Twin API.
+                Check the FastAPI server, network connectivity and Prometheus scrape target.
+            summary: Supply Chain Digital Twin API is down.
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: "Supply Chain Webhook"
+        - uid: eg5l3ulb4x0cgb
+          title: High Server Errors
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: bg5ktm6qzrojkd
+              model:
+                editorMode: code
+                expr: sum(increase(http_requests_total{job="supply-chain-api",status=~"5.."}[5m])) or vector(0)
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: ad65x65
+          panelId: 6
+          noDataState: NoData
+          execErrState: Error
+          annotations:
+            __dashboardUid__: ad65x65
+            __panelId__: "6"
+            description: |-
+                One or more HTTP 5xx errors have been detected within
+                the last five minutes. Check FastAPI logs, model
+                inference failures and server exceptions.
+            summary: Internal server errors detected in Supply Chain API.
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: "Supply Chain Webhook"
+        - uid: eg5l462rpv85ce
+          title: High Response Latency
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: bg5ktm6qzrojkd
+              model:
+                editorMode: code
+                expr: "histogram_quantile(\r\n  0.95,\r\n  sum by (le) (\r\n    rate(http_request_duration_highr_seconds_bucket{job=\"supply-chain-api\"}[5m])\r\n  )\r\n)"
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: ad65x65
+          panelId: 10
+          noDataState: OK
+          execErrState: Error
+          for: 2m
+          annotations:
+            __dashboardUid__: ad65x65
+            __panelId__: "10"
+            description: |-
+                P95 API response latency has exceeded one second
+                for two minutes. Check model inference performance,
+                server resources and incoming request traffic.
+            summary: High response latency detected in Supply Chain API.
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: "Supply Chain Webhook"
