@@ -5,14 +5,24 @@ import hashlib
 import subprocess
 from pathlib import Path
 
+import os
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PARAMS_PATH = ROOT / "params.yaml"
 
-RAW_DIR = ROOT / "data" / "raw"
-PROCESSED_DIR = ROOT / "data" / "processed"
-REPORTS_DIR = ROOT / "reports"
+RAW_DIR = Path(
+    os.getenv("PIPELINE_RAW_DIR", str(ROOT / "data" / "raw"))
+).resolve()
+
+PROCESSED_DIR = Path(
+    os.getenv("PIPELINE_PROCESSED_DIR", str(ROOT / "data" / "processed"))
+).resolve()
+
+REPORTS_DIR = Path(
+    os.getenv("PIPELINE_REPORTS_DIR", str(ROOT / "reports"))
+).resolve()
+
 MODELS_DIR = ROOT / "models"
 
 RAW_DEMAND = RAW_DIR / "demand_history.csv"

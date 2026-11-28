@@ -96,9 +96,15 @@ services:
       - sh
       - -c
       - |
-        python -m src.pipeline.generate_data &&
-        python -m src.pipeline.prepare &&
-        python -m monitoring.prepare_reference
+        if [ -f /app/monitoring/reference_data/reference_metadata.json ] &&
+           [ -f /app/monitoring/reference_data/demand_reference.csv ] &&
+           [ -f /app/monitoring/reference_data/supplier_reference.csv ]; then
+          echo "Existing reference datasets preserved."
+        else
+          python -m src.pipeline.generate_data &&
+          python -m src.pipeline.prepare &&
+          python -m monitoring.prepare_reference
+        fi
     volumes:
       - reference_data:/app/monitoring/reference_data
     restart: "no"

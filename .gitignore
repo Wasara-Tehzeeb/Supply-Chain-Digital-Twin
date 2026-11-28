@@ -53,3 +53,11 @@ monitoring/simulation_reports/
 # Generated drift alert state
 monitoring/drift_alert_state.json
 monitoring/drift_alert_state.tmp
+
+# Automated retraining runtime files
+/retraining/incoming/
+/retraining/workspace/
+/retraining/state/
+/retraining/reports/
+/retraining/archive/
+/retraining/deployment/

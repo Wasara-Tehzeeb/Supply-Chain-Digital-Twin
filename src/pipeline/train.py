@@ -81,12 +81,17 @@ def _register(client, run_id, name, metrics_tags) -> str:
     """Register a candidate model without promoting it to champion."""
     mv = mlflow.register_model(f"runs:/{run_id}/model", name)
 
+    run = client.get_run(run_id)
+    for k, v in run.data.tags.items():
+        if k.startswith("data_version_"):
+            client.set_model_version_tag(name, mv.version, k, str(v))
+
     for k, v in metrics_tags.items():
         client.set_model_version_tag(name, mv.version, k, str(v))
 
     client.set_model_version_tag(name, mv.version, "status", "candidate")
-
     return str(mv.version)
+
 
 # ---------------------------------------------------------------- demand
 
@@ -418,6 +423,18 @@ def main() -> None:
         "data_version_supplier_raw": file_sha256(RAW_SUPPLIER),
         "data_version_demand_train": file_sha256(PROCESSED_DIR / "demand_train.csv"),
         "data_version_supplier_train": file_sha256(PROCESSED_DIR / "supplier_train.csv"),
+        "data_version_demand_val": file_sha256(
+            PROCESSED_DIR / "demand_val.csv", n=64
+        ),
+        "data_version_demand_test": file_sha256(
+            PROCESSED_DIR / "demand_test.csv", n=64
+        ),
+        "data_version_supplier_val": file_sha256(
+            PROCESSED_DIR / "supplier_val.csv", n=64
+        ),
+        "data_version_supplier_test": file_sha256(
+            PROCESSED_DIR / "supplier_test.csv", n=64
+        ),
         "params_seed": str(p["seed"]),
     }
     results = {"demand": run_demand(p, data_tags, client),

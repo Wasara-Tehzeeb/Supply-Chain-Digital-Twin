@@ -1,17 +1,45 @@
 import argparse
 import time
+import json
+import os
+
+from pathlib import Path
 from datetime import datetime, timezone
 
-from monitoring.run_drift_monitoring import (
-    run_drift_monitoring
-)
-
+from monitoring.run_drift_monitoring import run_drift_monitoring
 from monitoring.alert_state import MONITORING_ENV
 
 
-# ============================================================
-# AUTOMATED DRIFT MONITORING
-# ============================================================
+def save_cycle_results(results):
+
+    report_dir = Path(
+        os.getenv(
+            "DRIFT_REPORT_DIR",
+            "monitoring/drift_reports",
+        )
+    )
+
+    report_dir.mkdir(parents=True, exist_ok=True)
+
+    report_path = report_dir / "latest_cycle.json"
+
+    report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "environment": MONITORING_ENV,
+        "results": results,
+    }
+
+    temp_path = report_dir / "latest_cycle.tmp"
+
+    temp_path.write_text(
+        json.dumps(report, indent=2, allow_nan=False),
+        encoding="utf-8",
+    )
+
+    temp_path.replace(report_path)
+
+    print("Monitoring cycle saved:", report_path)
+
 
 def start_scheduler(interval_seconds, max_cycles=None):
 
@@ -50,6 +78,7 @@ def start_scheduler(interval_seconds, max_cycles=None):
             try:
 
                 results = run_drift_monitoring()
+                save_cycle_results(results)
 
                 failures = sum(
                     result["status"] == "failed"
@@ -63,11 +92,9 @@ def start_scheduler(interval_seconds, max_cycles=None):
                     print("Monitoring cycle completed successfully.")
 
             except Exception as error:
-
                 print("Monitoring cycle failed:", error)
 
             if max_cycles is not None and cycle >= max_cycles:
-
                 print("\nRequested monitoring cycles completed.")
                 break
 
@@ -79,13 +106,8 @@ def start_scheduler(interval_seconds, max_cycles=None):
             time.sleep(interval_seconds)
 
     except KeyboardInterrupt:
-
         print("\nAutomated monitoring stopped.")
 
-
-# ============================================================
-# MAIN EXECUTION
-# ============================================================
 
 if __name__ == "__main__":
 
@@ -97,14 +119,14 @@ if __name__ == "__main__":
         "--interval",
         type=int,
         default=300,
-        help="Monitoring interval in seconds"
+        help="Monitoring interval in seconds",
     )
 
     parser.add_argument(
         "--cycles",
         type=int,
         default=None,
-        help="Maximum monitoring cycles for testing"
+        help="Maximum monitoring cycles for testing",
     )
 
     args = parser.parse_args()
@@ -117,5 +139,5 @@ if __name__ == "__main__":
 
     start_scheduler(
         interval_seconds=args.interval,
-        max_cycles=args.cycles
+        max_cycles=args.cycles,
     )

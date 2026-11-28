@@ -1,0 +1,53 @@
+services:
+
+  api:
+    volumes:
+      - ./retraining/deployment/runtime/serving:/app/models/serving:ro
+
+  reference-init:
+    command:
+      - python
+      - -c
+      - |
+        import json
+        import hashlib
+        import yaml
+        from pathlib import Path
+
+        root = Path("/app/monitoring/reference_data")
+        models = Path("/app/models/serving")
+        metadata = json.loads(
+            (root / "reference_metadata.json").read_text()
+        )
+
+        for task, name in [
+            ("demand", "demand_forecaster"),
+            ("supplier", "supplier_delay_classifier")
+        ]:
+            model = yaml.safe_load(
+                (models / name / "MLmodel").read_text()
+            )
+
+            reference = root / f"{task}_reference.csv"
+            digest = hashlib.sha256(
+                reference.read_bytes()
+            ).hexdigest()[:16]
+
+            if metadata[task]["model_version"] != model["model_uuid"]:
+                raise RuntimeError(f"{task}: model version mismatch")
+
+            if metadata[task]["reference_data_hash"] != digest:
+                raise RuntimeError(f"{task}: reference hash mismatch")
+
+            print(f"{task}: reference validation passed")
+
+        print("All runtime references validated successfully.")
+
+    volumes:
+      - ./retraining/deployment/runtime/serving:/app/models/serving:ro
+      - ./retraining/deployment/runtime/reference_data:/app/monitoring/reference_data:ro
+
+  drift-monitoring:
+    volumes:
+      - ./retraining/deployment/runtime/serving:/app/models/serving:ro
+      - ./retraining/deployment/runtime/reference_data:/app/monitoring/reference_data:ro

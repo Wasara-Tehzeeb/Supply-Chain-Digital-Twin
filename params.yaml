@@ -44,3 +44,22 @@ mlflow:
 
 reproduce:
   rel_tolerance: 0.001      # allowed relative drift vs reports/expected_metrics.json
+
+# Automated retraining configuration
+retraining:
+  enabled: true
+  trigger_on_input_drift: true
+  trigger_on_prediction_drift: true
+
+  min_new_demand_records: 100
+  min_new_supplier_records: 100
+
+  require_both_datasets: true
+  prevent_duplicate_batches: true
+
+  split:
+    train_frac: 0.80
+    val_frac: 0.10
+
+  auto_promote: true
+  auto_deploy: true

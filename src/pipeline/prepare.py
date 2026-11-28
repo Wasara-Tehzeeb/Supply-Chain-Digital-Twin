@@ -11,6 +11,7 @@ Leakage controls
 from __future__ import annotations
 
 import pandas as pd
+import os
 
 from src.pipeline.config import (
     DEMAND_TARGET, PROCESSED_DIR, RAW_DEMAND, RAW_SUPPLIER, load_params,
@@ -49,15 +50,26 @@ def time_split_by_key(df: pd.DataFrame, key: str, train_frac: float, val_frac: f
 
 def assert_no_leakage(train, val, test, key: str) -> None:
     assert len(train) and len(val) and len(test), "empty split"
-    assert train[key].max() < val[key].min(), f"train/val overlap on '{key}'"
-    assert val[key].max() < test[key].min(), f"val/test overlap on '{key}'"
+
+    assert train[key].max() < val[key].min(), (
+        f"train/val overlap on '{key}'"
+    )
+
+    assert val[key].max() < test[key].min(), (
+        f"val/test overlap on '{key}'"
+    )
 
 
 def main() -> None:
     p = load_params()
     run_validation()  # never prepare/train on unvalidated data
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    s = p["split"]
+    if os.getenv("PIPELINE_RETRAINING", "0") == "1":
+        s = p["retraining"]["split"]
+        print("[prepare] Using retraining split")
+    else:
+        s = p["split"]
+        print("[prepare] Using original pipeline split")
 
     demand = build_demand_features(
         pd.read_csv(RAW_DEMAND), p["features"]["lags"], p["features"]["rolling_window"])
