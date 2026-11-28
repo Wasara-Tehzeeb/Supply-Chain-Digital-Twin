@@ -18,14 +18,16 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements-pipeline.txt
-          pip install -r requirements-api.txt
-
+          pip install -r requirements-monitoring.txt
       - name: Run pipeline tests
         run: |
           python -m pytest tests/test_pipeline_validation.py tests/test_pipeline_splits.py -q
 
       - name: Run API tests
         run: python -m pytest tests/test_api.py -v
+
+      - name: Run retraining tests
+        run: python -m pytest tests/test_retraining*.py -q --tb=line
 
       - name: Reproduce ML pipeline
         run: python -m src.pipeline.run_all
