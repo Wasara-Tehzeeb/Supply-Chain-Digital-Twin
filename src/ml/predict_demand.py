@@ -1,7 +1,7 @@
 
 from pathlib import Path
 
-import joblib
+import mlflow.sklearn
 import pandas as pd
 
 from src.data.database import engine
@@ -9,7 +9,17 @@ from src.data.database import engine
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
-MODEL_PATH = BASE_DIR / "models" / "demand_forecast_model.pkl"
+MODEL_PATH = (
+    BASE_DIR
+    / "retraining"
+    / "deployment"
+    / "runtime"
+    / "serving"
+    / "demand_forecaster"
+)
+
+if not MODEL_PATH.exists():
+    MODEL_PATH = BASE_DIR / "models" / "serving" / "demand_forecaster"
 
 FEATURES = [
     "product_id",
@@ -24,7 +34,7 @@ FEATURES = [
 
 
 def predict_demand(product_id, retailer_id):
-    model = joblib.load(MODEL_PATH)
+    model = mlflow.sklearn.load_model(str(MODEL_PATH))
 
     query = """
         SELECT demand_date, quantity_sold

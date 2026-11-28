@@ -6,128 +6,675 @@
     <title>Supply Chain Digital Twin</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
+
 <body>
+
     <header>
-        <div class="brand">SUPPLY CHAIN <span>DIGITAL TWIN</span></div>
-        <div class="status"><span class="dot"></span> API Connected</div>
+        <div class="brand">
+            SUPPLY CHAIN <span>DIGITAL TWIN</span>
+        </div>
+
+        <div class="status" id="api-status">
+            <span class="dot"></span> Checking API
+        </div>
     </header>
 
     <main>
+
         <section class="hero">
             <p class="eyebrow">INTELLIGENT OPERATIONS PLATFORM</p>
             <h1>Supply Chain <span>Intelligence</span></h1>
-            <p class="subtitle">Predict demand. Assess supplier risk. Make smarter decisions.</p>
+            <p class="subtitle">
+                Predict demand. Monitor inventory. Simulate disruptions.
+                Make smarter decisions.
+            </p>
         </section>
 
-        <section class="grid">
+        <!-- NAVIGATION -->
+
+        <nav class="tabs">
+
+            <button class="tab active"
+                onclick="showTab('overview', this)">
+                Overview
+            </button>
+
+            <button class="tab"
+                onclick="showTab('predictions', this)">
+                Predictions
+            </button>
+
+            <button class="tab"
+                onclick="showTab('inventory', this)">
+                Inventory
+            </button>
+
+            <button class="tab"
+                onclick="showTab('simulation', this)">
+                Digital Twin
+            </button>
+
+            <button class="tab"
+                onclick="showTab('monitoring', this)">
+                Model Monitoring
+            </button>
+
+        </nav>
+
+        <!-- OVERVIEW -->
+
+        <section id="overview" class="tab-content">
+
             <article class="panel">
+
+                <h2>Supply Chain Overview</h2>
+
+                <p class="description">
+                    AI-powered inventory and disruption management.
+                </p>
+
+                <div class="grid">
+
+                    <div class="result">
+                        <h2>Demand Forecasting</h2>
+                        <p>Predict future product demand using machine learning.</p>
+                    </div>
+
+                    <div class="result">
+                        <h2>Supplier Risk</h2>
+                        <p>Predict supplier shipment delays and assess risk.</p>
+                    </div>
+
+                    <div class="result">
+                        <h2>Inventory Management</h2>
+                        <p>Monitor stock levels, stockout risks and replenishment.</p>
+                    </div>
+
+                    <div class="result">
+                        <h2>Digital Twin</h2>
+                        <p>Simulate supply chain disruptions and recovery strategies.</p>
+                    </div>
+
+                    <div class="result">
+                        <h2>Model Monitoring</h2>
+                        <p>Track model drift, retraining and model promotion.</p>
+                    </div>
+
+                    <div class="result">
+                        <h2>Cloud Deployment</h2>
+                        <p>Docker, AWS, MLflow, DVC and GitHub Actions.</p>
+                    </div>
+
+                </div>
+
+            </article>
+
+        </section>
+
+        <!-- PREDICTIONS -->
+
+        <section id="predictions" class="grid tab-content hidden">
+
+            <!-- DEMAND FORECAST -->
+
+            <article class="panel">
+
                 <div class="panel-heading">
                     <div>
                         <p class="eyebrow">MODEL 01</p>
                         <h2>Demand Forecast</h2>
                     </div>
+
                     <span class="tag">Regression</span>
                 </div>
 
-                <p class="description">Enter product demand history to forecast the next day's demand.</p>
+                <p class="description">
+                    Enter product demand history to forecast the next day's demand.
+                </p>
 
                 <form id="demand-form">
+
                     <div class="field-row">
+
                         <label>Product ID
-                            <input type="number" name="product_id" value="1" min="1" required>
+                            <input type="number"
+                                name="product_id"
+                                value="1" min="1" required>
                         </label>
+
                         <label>Retailer ID
-                            <input type="number" name="retailer_id" value="1" min="1" required>
+                            <input type="number"
+                                name="retailer_id"
+                                value="1" min="1" required>
                         </label>
+
                     </div>
 
                     <div class="field-row">
+
                         <label>Day of Week (0–6)
-                            <input type="number" name="day_of_week" value="1" min="0" max="6" required>
+                            <input type="number"
+                                name="day_of_week"
+                                value="1" min="0" max="6" required>
                         </label>
+
                         <label>Month (1–12)
-                            <input type="number" name="month" value="4" min="1" max="12" required>
+                            <input type="number"
+                                name="month"
+                                value="4" min="1" max="12" required>
                         </label>
+
                     </div>
 
                     <div class="field-row">
+
                         <label>Day of Month
-                            <input type="number" name="day_of_month" value="1" min="1" max="31" required>
+                            <input type="number"
+                                name="day_of_month"
+                                value="1" min="1" max="31" required>
                         </label>
+
                         <label>Previous Day Demand
-                            <input type="number" name="lag_1" value="30" min="0" step="any" required>
+                            <input type="number"
+                                name="lag_1"
+                                value="30" min="0" step="any" required>
                         </label>
+
                     </div>
 
                     <div class="field-row">
+
                         <label>Demand 7 Days Ago
-                            <input type="number" name="lag_7" value="28" min="0" step="any" required>
+                            <input type="number"
+                                name="lag_7"
+                                value="28" min="0" step="any" required>
                         </label>
+
                         <label>7-Day Average
-                            <input type="number" name="rolling_mean_7" value="29" min="0" step="any" required>
+                            <input type="number"
+                                name="rolling_mean_7"
+                                value="29" min="0" step="any" required>
                         </label>
+
                     </div>
 
-                    <button type="submit">Generate Forecast <span>?</span></button>
+                    <button type="submit">
+                        Generate Forecast
+                    </button>
+
                 </form>
-                <div id="demand-result" class="result hidden" aria-live="polite"></div>
+
+                <div id="demand-result"
+                    class="result hidden"
+                    aria-live="polite">
+                </div>
+
             </article>
 
+            <!-- SUPPLIER RISK -->
+
             <article class="panel">
+
                 <div class="panel-heading">
+
                     <div>
                         <p class="eyebrow">MODEL 02</p>
                         <h2>Supplier Risk</h2>
                     </div>
+
                     <span class="tag">Classification</span>
+
                 </div>
 
-                <p class="description">Evaluate supplier and shipment conditions to estimate delay risk.</p>
+                <p class="description">
+                    Evaluate supplier and shipment conditions to estimate delay risk.
+                </p>
 
                 <form id="supplier-form">
+
                     <div class="field-row">
+
                         <label>Supplier ID
-                            <input type="number" name="supplier_id" value="1" min="1" required>
+                            <input type="number"
+                                name="supplier_id"
+                                value="1" min="1" required>
                         </label>
+
                         <label>Reliability (0–1)
-                            <input type="number" name="supplier_reliability" value="0.9" min="0" max="1" step="any" required>
+                            <input type="number"
+                                name="supplier_reliability"
+                                value="0.9" min="0" max="1"
+                                step="any" required>
                         </label>
+
                     </div>
 
                     <div class="field-row">
+
                         <label>Expected Lead Time (days)
-                            <input type="number" name="expected_lead_time" value="5" min="0.01" step="any" required>
+                            <input type="number"
+                                name="expected_lead_time"
+                                value="5" min="0.01"
+                                step="any" required>
                         </label>
+
                         <label>Distance (km)
-                            <input type="number" name="distance_km" value="100" min="0" step="any" required>
+                            <input type="number"
+                                name="distance_km"
+                                value="100" min="0"
+                                step="any" required>
                         </label>
+
                     </div>
 
                     <div class="field-row">
+
                         <label>Order Quantity
-                            <input type="number" name="order_quantity" value="50" min="1" required>
+                            <input type="number"
+                                name="order_quantity"
+                                value="50" min="1" required>
                         </label>
+
                         <label>Weather Severity
-                            <input type="number" name="weather_severity" value="1" min="0" required>
+                            <input type="number"
+                                name="weather_severity"
+                                value="1" min="0" required>
                         </label>
+
                     </div>
 
                     <label>Traffic Level
-                        <input type="number" name="traffic_level" value="1" min="0" required>
+                        <input type="number"
+                            name="traffic_level"
+                            value="1" min="0" required>
                     </label>
 
-                    <button type="submit">Assess Supplier Risk <span>?</span></button>
+                    <button type="submit">
+                        Assess Supplier Risk
+                    </button>
+
                 </form>
-                <div id="supplier-result" class="result hidden" aria-live="polite"></div>
+
+                <div id="supplier-result"
+                    class="result hidden"
+                    aria-live="polite">
+                </div>
+
             </article>
+
         </section>
 
+        <!-- INVENTORY -->
+
+        <section id="inventory" class="tab-content hidden">
+
+            <article class="panel">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <p class="eyebrow">INVENTORY MANAGEMENT</p>
+                        <h2>Inventory Monitoring</h2>
+                    </div>
+
+                    <span class="tag">PostgreSQL</span>
+
+                </div>
+
+                <p class="description">
+                    View current inventory levels across warehouses and retailers.
+                </p>
+
+                <button type="button" onclick="loadInventory()">
+                    Refresh Inventory
+                </button>
+
+                <div id="inventory-summary"
+                    class="result"
+                    aria-live="polite">
+                    Click Refresh Inventory to load records.
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Location</th>
+                                <th>Quantity</th>
+                                <th>Reorder Point</th>
+                                <th>Safety Stock</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="inventory-body"></tbody>
+
+                    </table>
+
+                </div>
+
+            </article>
+
+            <article class="panel section-spacing">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <p class="eyebrow">PREDICTIVE INVENTORY</p>
+                        <h2>Stockout Risk and Replenishment</h2>
+                    </div>
+
+                    <span class="tag">ML Powered</span>
+
+                </div>
+
+                <p class="description">
+                    Identify potential stockouts and recommended reorder quantities.
+                </p>
+
+                <button type="button" onclick="loadInventoryRisks()">
+                    Analyze Stockout Risks
+                </button>
+
+                <div id="risk-summary"
+                    class="result"
+                    aria-live="polite">
+                    Click Analyze Stockout Risks to generate recommendations.
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Retailer</th>
+                                <th>Current Stock</th>
+                                <th>Daily Demand</th>
+                                <th>Lead Time</th>
+                                <th>Coverage Ratio</th>
+                                <th>Risk</th>
+                                <th>Recommended Reorder</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="risk-body"></tbody>
+
+                    </table>
+
+                </div>
+
+            </article>
+
+        </section>
+
+        <!-- DIGITAL TWIN -->
+
+        <section id="simulation" class="tab-content hidden">
+
+            <article class="panel">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <p class="eyebrow">SUPPLY CHAIN SIMULATION</p>
+                        <h2>Digital Twin</h2>
+                    </div>
+
+                    <span class="tag">SimPy</span>
+
+                </div>
+
+                <p class="description">
+                    Simulate demand increases, supplier delays and replenishment
+                    strategies without changing actual inventory.
+                </p>
+
+                <div class="network-flow">
+
+                    <div class="network-node">Supplier</div>
+                    <span>&rarr;</span>
+
+                    <div class="network-node">Warehouse</div>
+                    <span>&rarr;</span>
+
+                    <div class="network-node">Retailer</div>
+
+                </div>
+
+                <form id="simulation-form">
+
+                    <div class="field-row">
+
+                        <label>Simulation Duration (days)
+                            <input type="number"
+                                name="simulation_days"
+                                value="30" min="1" max="90" required>
+                        </label>
+
+                        <label>Demand Increase (%)
+                            <input type="number"
+                                name="demand_increase"
+                                value="30" min="0" max="200"
+                                step="any" required>
+                        </label>
+
+                    </div>
+
+                    <div class="field-row">
+
+                        <label>Additional Supplier Delay (days)
+                            <input type="number"
+                                name="additional_delay"
+                                value="3" min="0" max="30" required>
+                        </label>
+
+                        <label>Retailer Reorder Point
+                            <input type="number"
+                                name="retailer_reorder_point"
+                                value="40" min="0" max="1000" required>
+                        </label>
+
+                    </div>
+
+                    <label>Retailer Reorder Quantity
+                        <input type="number"
+                            name="retailer_reorder_quantity"
+                            value="150" min="1" max="2000" required>
+                    </label>
+
+                    <button type="submit">
+                        Run Simulation
+                    </button>
+
+                    <button type="button" onclick="compareScenarios()">
+                        Compare Scenarios
+                    </button>
+
+                </form>
+
+                <div id="simulation-result"
+                    class="result hidden"
+                    aria-live="polite">
+                </div>
+
+            </article>
+
+            <!-- SCENARIO COMPARISON -->
+
+            <article class="panel section-spacing">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <p class="eyebrow">DECISION SUPPORT</p>
+                        <h2>Scenario Comparison</h2>
+                    </div>
+
+                    <span class="tag">What-if Analysis</span>
+
+                </div>
+
+                <p class="description">
+                    Compare baseline, disruption and recovery scenarios.
+                </p>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Metric</th>
+                                <th>Baseline</th>
+                                <th>Disruption</th>
+                                <th>Recovery</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="comparison-body"></tbody>
+
+                    </table>
+
+                </div>
+
+                <div id="comparison-result"
+                    class="result hidden"
+                    aria-live="polite">
+                </div>
+
+            </article>
+
+        </section>
+
+        <!-- MODEL MONITORING -->
+
+        <section id="monitoring" class="tab-content hidden">
+
+            <article class="panel">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <p class="eyebrow">MLOPS MONITORING</p>
+                        <h2>Model Health</h2>
+                    </div>
+
+                    <span class="tag">Prometheus</span>
+
+                </div>
+
+                <button type="button" onclick="loadMonitoring()">
+                    Refresh Monitoring
+                </button>
+
+                <div id="health-result"
+                    class="result"
+                    aria-live="polite">
+                    Click Refresh Monitoring to check model health.
+                </div>
+
+            </article>
+
+            <!-- DRIFT MONITORING -->
+
+            <article class="panel section-spacing">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <p class="eyebrow">MODEL PERFORMANCE</p>
+                        <h2>Drift Monitoring</h2>
+                    </div>
+
+                    <span class="tag">Evidently AI</span>
+
+                </div>
+
+                <p class="description">
+                    Monitor input data and prediction drift for both ML models.
+                </p>
+
+                <div id="drift-summary"
+                    class="result"
+                    aria-live="polite">
+                    Monitoring results will appear here.
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Model</th>
+                                <th>Drift Type</th>
+                                <th>Records</th>
+                                <th>Drift Share</th>
+                                <th>Status</th>
+                                <th>Alert Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="drift-body"></tbody>
+
+                    </table>
+
+                </div>
+
+            </article>
+
+            <!-- RETRAINING STATUS -->
+
+            <article class="panel section-spacing">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <p class="eyebrow">AUTOMATED ML LIFECYCLE</p>
+                        <h2>Retraining and Model Promotion</h2>
+                    </div>
+
+                    <span class="tag">MLflow</span>
+
+                </div>
+
+                <p class="description">
+                    View the latest retraining, evaluation, promotion
+                    and deployment results.
+                </p>
+
+                <div id="retraining-result"
+                    class="result"
+                    aria-live="polite">
+                    Retraining status will appear here.
+                </div>
+
+            </article>
+
+        </section>
+
+        <!-- FOOTER -->
+
         <footer>
-            <p>SUPPLY CHAIN DIGITAL TWIN <span>•</span> ML-POWERED DECISION SUPPORT</p>
+
+            <p>
+                SUPPLY CHAIN DIGITAL TWIN
+                <span>•</span>
+                ML-POWERED DECISION SUPPORT
+            </p>
+
             <p>Predictions are estimates, not guarantees.</p>
+
         </footer>
+
     </main>
 
     <script src="/static/app.js"></script>
+
 </body>
 </html>

@@ -201,6 +201,335 @@ def predict_supplier_delay(data: SupplierInput):
 
     return result
 
+# ============================================================
+# INVENTORY ENDPOINT
+# ============================================================
+
+@app.get("/inventory")
+def get_inventory():
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from src.data.database import engine
+    from src.data.models import (
+        Inventory, Product, Warehouse, Retailer
+    )
+    from src.inventory.inventory_monitor import get_stock_status
+
+    with Session(engine) as session:
+        statement = (
+            select(Inventory, Product, Warehouse, Retailer)
+            .join(Product, Inventory.product_id == Product.product_id)
+            .outerjoin(
+                Warehouse,
+                Inventory.warehouse_id == Warehouse.warehouse_id
+            )
+            .outerjoin(
+                Retailer,
+                Inventory.retailer_id == Retailer.retailer_id
+            )
+            .order_by(Inventory.inventory_id)
+        )
+
+        records = session.execute(statement).all()
+        results = []
+
+        for inventory, product, warehouse, retailer in records:
+            results.append({
+                "product": product.product_name,
+                "location": (
+                    warehouse.warehouse_name
+                    if warehouse is not None
+                    else retailer.retailer_name
+                ),
+                "quantity": inventory.quantity,
+                "reorder_point": inventory.reorder_point,
+                "safety_stock": inventory.safety_stock,
+                "status": get_stock_status(
+                    inventory.quantity,
+                    inventory.reorder_point,
+                    inventory.safety_stock
+                )
+            })
+
+        return {
+            "total_records": len(results),
+            "inventory": results
+        }
+
+# ============================================================
+# STOCKOUT AND REPLENISHMENT ENDPOINT
+# ============================================================
+
+@app.get("/inventory/risks")
+def get_inventory_risks():
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from src.data.database import engine
+    from src.data.models import (
+        Inventory, Product, Supplier, Retailer
+    )
+    from src.ml.predict_demand import predict_demand as forecast_demand
+    from src.ml.stockout_prediction import calculate_stockout_risk
+    from src.inventory.replenishment import calculate_reorder_quantity
+
+    with Session(engine) as session:
+        statement = (
+            select(Inventory, Product, Supplier, Retailer)
+            .join(Product, Inventory.product_id == Product.product_id)
+            .join(Supplier, Product.supplier_id == Supplier.supplier_id)
+            .join(Retailer, Inventory.retailer_id == Retailer.retailer_id)
+            .order_by(Inventory.inventory_id)
+        )
+
+        records = session.execute(statement).all()
+        results = []
+
+        for inventory, product, supplier, retailer in records:
+
+            demand = forecast_demand(
+                product.product_id,
+                retailer.retailer_id
+            )
+
+            risk, coverage = calculate_stockout_risk(
+                inventory.quantity,
+                demand,
+                supplier.average_lead_time_days
+            )
+
+            reorder_quantity = calculate_reorder_quantity(
+                inventory.quantity,
+                demand,
+                supplier.average_lead_time_days,
+                inventory.safety_stock
+            )
+
+            results.append({
+                "product": product.product_name,
+                "retailer": retailer.retailer_name,
+                "current_stock": inventory.quantity,
+                "predicted_daily_demand": round(demand, 2),
+                "lead_time": supplier.average_lead_time_days,
+                "coverage_ratio": round(coverage, 2),
+                "stockout_risk": risk,
+                "recommended_reorder": reorder_quantity,
+                "status": (
+                    "REORDER REQUIRED"
+                    if reorder_quantity > 0
+                    else "SUFFICIENT STOCK"
+                )
+            })
+
+        return {
+            "total_records": len(results),
+            "results": results
+        }
+
+# ============================================================
+# DIGITAL TWIN SIMULATION ENDPOINT
+# ============================================================
+
+class SimulationInput(BaseModel):
+    simulation_days: int = Field(default=30, ge=1, le=90)
+    demand_increase: float = Field(default=0, ge=0, le=200)
+    additional_delay: int = Field(default=0, ge=0, le=30)
+    retailer_reorder_point: int = Field(default=40, ge=0, le=1000)
+    retailer_reorder_quantity: int = Field(default=150, ge=1, le=2000)
+
+
+@app.post("/simulate")
+def run_simulation(data: SimulationInput):
+    from src.digital_twin.scenario_simulation import simulate_scenario
+    from src.ml.predict_demand import predict_demand as forecast_demand
+    from src.ml.predict_supplier_delay import (
+        predict_supplier_delay as forecast_delay
+    )
+
+    demand = forecast_demand(1, 1)
+
+    supplier = forecast_delay(
+        supplier_id=1,
+        supplier_reliability=0.95,
+        expected_lead_time=5,
+        distance_km=300,
+        order_quantity=500,
+        weather_severity=2,
+        traffic_level=3,
+    )
+
+    predicted_delay = 3 if supplier["predicted_delayed"] else 0
+
+    result = simulate_scenario(
+        daily_demand=demand,
+        supplier_lead_time=5 + predicted_delay,
+        simulation_days=data.simulation_days,
+        demand_increase=data.demand_increase,
+        additional_delay=data.additional_delay,
+        retailer_reorder_point=data.retailer_reorder_point,
+        retailer_reorder_quantity=data.retailer_reorder_quantity,
+    )
+
+    result["predicted_daily_demand"] = round(demand, 2)
+    result["supplier_delay_probability"] = supplier["delay_probability"]
+    result["supplier_risk_level"] = supplier["risk_level"]
+
+    return result
+
+
+@app.post("/simulate/compare")
+def compare_scenarios(data: SimulationInput):
+
+    baseline = run_simulation(
+        SimulationInput(
+            simulation_days=data.simulation_days
+        )
+    )
+
+    disruption = run_simulation(data)
+
+    recovery = run_simulation(
+        SimulationInput(
+            simulation_days=data.simulation_days,
+            demand_increase=data.demand_increase,
+            additional_delay=data.additional_delay,
+            retailer_reorder_point=100,
+            retailer_reorder_quantity=250,
+        )
+    )
+
+    scenarios = {
+        "baseline": baseline,
+        "disruption": disruption,
+        "recovery": recovery,
+    }
+
+    best_strategy = max(
+        ["disruption", "recovery"],
+        key=lambda name: scenarios[name]["fulfillment_rate"],
+    )
+
+    return {
+        "scenarios": scenarios,
+        "best_strategy": best_strategy,
+        "fulfillment_improvement": round(
+            recovery["fulfillment_rate"]
+            - disruption["fulfillment_rate"],
+            2,
+        ),
+    }
+
+# ============================================================
+# MODEL MONITORING ENDPOINT
+# ============================================================
+
+@app.get("/monitoring/status")
+def get_monitoring_status():
+    import json
+    import os
+    from pathlib import Path
+    from datetime import datetime, timezone
+
+    report_dir = Path(
+        os.getenv(
+            "DRIFT_REPORT_DIR",
+            "monitoring/drift_reports"
+        )
+    )
+
+    report_file = report_dir / "latest_cycle.json"
+
+    if not report_file.exists():
+        return {
+            "status": "unavailable",
+            "message": "Monitoring report not available yet.",
+            "results": [],
+        }
+
+    try:
+        report = json.loads(
+            report_file.read_text(encoding="utf-8")
+        )
+
+        generated_at = datetime.fromisoformat(
+            report["generated_at"]
+        )
+
+        age = (
+            datetime.now(timezone.utc) - generated_at
+        ).total_seconds()
+
+        fields = [
+            "model",
+            "status",
+            "model_version",
+            "drift_type",
+            "drift_detected",
+            "drift_share",
+            "drift_threshold",
+            "reference_records",
+            "current_records",
+            "alert_status",
+        ]
+
+        return {
+            "status": "available" if 0 <= age <= 600 else "stale",
+            "generated_at": report["generated_at"],
+            "environment": report["environment"],
+            "results": [
+                {
+                    key: result.get(key)
+                    for key in fields
+                }
+                for result in report["results"]
+            ],
+        }
+
+    except (OSError, ValueError, KeyError, TypeError):
+        return {
+            "status": "error",
+            "message": "Unable to read monitoring report.",
+            "results": [],
+        }
+
+@app.get("/retraining/status")
+def get_retraining_status():
+    import json
+    import os
+    from pathlib import Path
+
+    state_dir = Path(
+        os.getenv("RETRAINING_STATE_DIR", "retraining/state")
+    ) / "batches"
+
+    files = list(state_dir.glob("*.json"))
+
+    if not files:
+        return {"status": "unavailable"}
+
+    try:
+        latest = max(files, key=lambda f: f.stat().st_mtime)
+
+        record = json.loads(
+            latest.read_text(encoding="utf-8")
+        )
+
+        result = record.get("result") or {}
+
+        return {
+            "status": record.get("status"),
+            "started_at": record.get("started_at"),
+            "finished_at": record.get("finished_at"),
+            "evaluation_status": result.get("evaluation_status"),
+            "approved_models": result.get("approved_models", []),
+            "rejected_models": result.get("rejected_models", []),
+            "promotion_status": result.get("promotion_status"),
+            "deployment_status": result.get("deployment_status"),
+        }
+
+    except (OSError, ValueError):
+        return {"status": "error"}
 
 # ============================================================
 # STATIC FRONTEND

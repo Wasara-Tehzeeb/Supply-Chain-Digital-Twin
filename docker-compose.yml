@@ -2,6 +2,20 @@ name: supply-chain-digital-twin
 
 services:
 
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: supply_chain_db
+      POSTGRES_USER: supply_chain_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supply_chain_user -d supply_chain_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
   api:
     build:
       context: .
@@ -10,9 +24,17 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
+      DATABASE_URL: postgresql+psycopg2://supply_chain_user:${POSTGRES_PASSWORD}@postgres:5432/supply_chain_db
       PREDICTION_LOG_DIR: /app/monitoring/prediction_logs
+      DRIFT_REPORT_DIR: /app/monitoring/drift_reports
+      RETRAINING_STATE_DIR: /app/retraining/state
     volumes:
       - prediction_logs:/app/monitoring/prediction_logs
+      - drift_reports:/app/monitoring/drift_reports:ro
+      - ./retraining/state:/app/retraining/state:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test:
         - CMD
@@ -145,3 +167,4 @@ volumes:
   drift_reports:
   alert_state:
   reference_data:
+  postgres_data:

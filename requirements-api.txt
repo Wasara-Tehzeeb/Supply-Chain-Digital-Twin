@@ -13,3 +13,9 @@ httpx==0.29.0
 # API monitoring
 prometheus-fastapi-instrumentator==8.1.0
 prometheus-client==0.26.0
+
+# Database and simulation
+sqlalchemy
+psycopg2-binary
+python-dotenv
+simpy

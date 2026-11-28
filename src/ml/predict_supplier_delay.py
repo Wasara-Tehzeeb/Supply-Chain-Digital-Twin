@@ -1,13 +1,23 @@
 
 from pathlib import Path
 
-import joblib
+import mlflow.sklearn
 import pandas as pd
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
-MODEL_PATH = BASE_DIR / "models" / "supplier_delay_model.pkl"
+MODEL_PATH = (
+    BASE_DIR
+    / "retraining"
+    / "deployment"
+    / "runtime"
+    / "serving"
+    / "supplier_delay_classifier"
+)
+
+if not MODEL_PATH.exists():
+    MODEL_PATH = BASE_DIR / "models" / "serving" / "supplier_delay_classifier"
 
 FEATURES = [
     "supplier_id",
@@ -29,7 +39,7 @@ def predict_supplier_delay(
     weather_severity,
     traffic_level,
 ):
-    model = joblib.load(MODEL_PATH)
+    model = mlflow.sklearn.load_model(str(MODEL_PATH))
 
     input_data = pd.DataFrame([{
         "supplier_id": supplier_id,
@@ -55,7 +65,7 @@ def predict_supplier_delay(
     return {
         "delay_probability": round(delay_probability, 4),
         "risk_level": risk,
-        "predicted_delayed": delay_probability >= 0.5,
+        "predicted_delayed": bool(model.predict(input_data[FEATURES])[0]),
     }
 
 
