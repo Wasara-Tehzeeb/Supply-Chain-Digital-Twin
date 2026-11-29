@@ -13,6 +13,12 @@ def simulate_scenario(
     additional_delay=0,
     retailer_reorder_point=40,
     retailer_reorder_quantity=150,
+    supplier_initial_stock=2000,
+    warehouse_initial_stock=300,
+    retailer_initial_stock=100,
+    warehouse_reorder_point=200,
+    warehouse_reorder_quantity=500,
+    retailer_lead_time=3,
 ):
     daily_demand = round(
         daily_demand * (1 + demand_increase / 100)
@@ -23,9 +29,9 @@ def simulate_scenario(
     env = simpy.Environment()
     network = SupplyChainNetwork(env)
 
-    network.add_node("Supplier", initial_stock=2000)
-    network.add_node("Warehouse", initial_stock=300)
-    network.add_node("Retailer", initial_stock=100)
+    network.add_node("Supplier", initial_stock=supplier_initial_stock)
+    network.add_node("Warehouse", initial_stock=warehouse_initial_stock)
+    network.add_node("Retailer", initial_stock=retailer_initial_stock)
 
     retailer = AutomaticReplenishment(
         env=env,
@@ -35,7 +41,7 @@ def simulate_scenario(
         daily_demand=daily_demand,
         reorder_point=retailer_reorder_point,
         reorder_quantity=retailer_reorder_quantity,
-        lead_time=3,
+        lead_time=retailer_lead_time,
     )
 
     warehouse = WarehouseReplenishment(
@@ -43,8 +49,8 @@ def simulate_scenario(
         network=network,
         supplier="Supplier",
         warehouse="Warehouse",
-        reorder_point=200,
-        reorder_quantity=500,
+        reorder_point=warehouse_reorder_point,
+        reorder_quantity=warehouse_reorder_quantity,
         lead_time=supplier_lead_time,
     )
 

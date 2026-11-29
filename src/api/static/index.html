@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+﻿
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -542,6 +543,52 @@
 
                 </div>
 
+                <!-- RECOVERY STRATEGY EVALUATION -->
+
+                <div id="recovery-strategies-section"
+                    class="section-spacing hidden">
+
+                    <div class="panel-heading">
+
+                        <div>
+                            <p class="eyebrow">RECOVERY ANALYSIS</p>
+                            <h2>Recovery Strategy Evaluation</h2>
+                        </div>
+
+                        <span class="tag">Strategy Comparison</span>
+
+                    </div>
+
+                    <p class="description">
+                        Compare all tested recovery strategies and identify
+                        the best-performing option.
+                    </p>
+
+                    <div class="table-container">
+
+                        <table>
+
+                            <thead>
+                                <tr>
+                                    <th>Recovery Strategy</th>
+                                    <th>Fulfillment Rate (%)</th>
+                                    <th>Stockout Days</th>
+                                    <th>Unfulfilled Demand</th>
+                                    <th>Supplier Lead Time</th>
+                                    <th>Decision</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="recovery-strategies-body"></tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+                <!-- ACTIONABLE RECOMMENDATIONS -->
+
                 <div id="comparison-result"
                     class="result hidden"
                     aria-live="polite">
@@ -599,6 +646,27 @@
                     Monitor input data and prediction drift for both ML models.
                 </p>
 
+                <!-- LIVE DRIFT ALERTS -->
+
+                <div class="section-spacing">
+
+                    <h2>Live Drift Alerts</h2>
+
+                    <p class="description">
+                        Automatically monitor drift alerts for deployed ML models.
+                        Monitoring status refreshes every 30 seconds.
+                    </p>
+
+                    <div id="drift-alerts"
+                            class="drift-alert pending"
+                            aria-live="polite">
+
+                            Waiting for monitoring data...
+
+                    </div>
+
+                </div>
+
                 <div id="drift-summary"
                     class="result"
                     aria-live="polite">
@@ -621,6 +689,55 @@
                         </thead>
 
                         <tbody id="drift-body"></tbody>
+
+                    </table>
+
+                </div>
+
+            </article>
+
+            <!-- RETRAINING TRIGGER -->
+
+            <article class="panel section-spacing">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <p class="eyebrow">AUTOMATED DECISION</p>
+                        <h2>Retraining Trigger</h2>
+                    </div>
+
+                    <span class="tag">Automated Scheduler</span>
+
+                </div>
+
+                <p class="description">
+                    View detected drift events, labeled data availability
+                    and the latest automated retraining decision.
+                </p>
+
+                <div id="trigger-result"
+                    class="drift-alert pending"
+                    aria-live="polite">
+
+                    Waiting for retraining trigger information...
+
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Dataset</th>
+                                <th>Available Records</th>
+                                <th>Required Records</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="trigger-data-body"></tbody>
 
                     </table>
 

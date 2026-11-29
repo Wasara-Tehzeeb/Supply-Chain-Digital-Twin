@@ -118,9 +118,10 @@ def health():
     return {
         "status": "healthy",
         "demand_model_loaded": demand_model is not None,
-        "supplier_model_loaded": supplier_model is not None
+        "supplier_model_loaded": supplier_model is not None,
+        "demand_model_version": DEMAND_MODEL_VERSION,
+        "supplier_model_version": SUPPLIER_MODEL_VERSION
     }
-
 
 # ============================================================
 # DEMAND FORECASTING ENDPOINT
@@ -380,24 +381,73 @@ def run_simulation(data: SimulationInput):
 
 @app.post("/simulate/compare")
 def compare_scenarios(data: SimulationInput):
-
-    baseline = run_simulation(
-        SimulationInput(
-            simulation_days=data.simulation_days
-        )
+    from src.digital_twin.scenario_simulation import simulate_scenario
+    from src.digital_twin.recovery_strategies import (
+        get_recovery_strategies,
+        generate_recommendations,
     )
 
     disruption = run_simulation(data)
 
-    recovery = run_simulation(
-        SimulationInput(
-            simulation_days=data.simulation_days,
-            demand_increase=data.demand_increase,
-            additional_delay=data.additional_delay,
-            retailer_reorder_point=100,
-            retailer_reorder_quantity=250,
-        )
+    demand = disruption["predicted_daily_demand"]
+
+    supplier_lead_time = (
+        disruption["supplier_lead_time"]
+        - data.additional_delay
     )
+
+    common_parameters = {
+        "daily_demand": demand,
+        "supplier_lead_time": supplier_lead_time,
+        "simulation_days": data.simulation_days,
+        "demand_increase": data.demand_increase,
+        "additional_delay": data.additional_delay,
+        "retailer_reorder_point": data.retailer_reorder_point,
+        "retailer_reorder_quantity": data.retailer_reorder_quantity,
+    }
+
+    baseline_parameters = {
+        **common_parameters,
+        "demand_increase": 0,
+        "additional_delay": 0,
+    }
+
+    baseline = simulate_scenario(**baseline_parameters)
+
+    strategies = get_recovery_strategies(
+        daily_demand=disruption["daily_demand"],
+        supplier_lead_time=supplier_lead_time,
+        additional_delay=data.additional_delay,
+        reorder_point=data.retailer_reorder_point,
+        reorder_quantity=data.retailer_reorder_quantity,
+    )
+
+    recovery_results = {}
+
+    for strategy_id, strategy in strategies.items():
+
+        parameters = {
+            **common_parameters,
+            **strategy["parameters"],
+        }
+
+        result = simulate_scenario(**parameters)
+
+        result["strategy_name"] = strategy["name"]
+        result["parameters"] = strategy["parameters"]
+
+        recovery_results[strategy_id] = result
+
+    best_recovery_id = max(
+        recovery_results,
+        key=lambda name: (
+            recovery_results[name]["fulfilled_demand"],
+            -recovery_results[name]["stockout_days"],
+            -recovery_results[name]["unfulfilled_demand"],
+        ),
+    )
+
+    recovery = recovery_results[best_recovery_id]
 
     scenarios = {
         "baseline": baseline,
@@ -407,19 +457,93 @@ def compare_scenarios(data: SimulationInput):
 
     best_strategy = max(
         ["disruption", "recovery"],
-        key=lambda name: scenarios[name]["fulfillment_rate"],
+        key=lambda name: (
+            scenarios[name]["fulfilled_demand"],
+            -scenarios[name]["stockout_days"],
+            -scenarios[name]["unfulfilled_demand"],
+        ),
     )
 
+    original_parameters = {
+        **common_parameters,
+        "warehouse_initial_stock": 300,
+        "warehouse_reorder_point": 200,
+        "warehouse_reorder_quantity": 500,
+        "retailer_lead_time": 3,
+    }
+
+    selected_result = scenarios[best_strategy]
+
+    recommendations = []
+
+    if best_strategy == "recovery":
+        recommendations = generate_recommendations(
+            original_parameters,
+            recovery["parameters"],
+        )
+
+    fulfillment = selected_result["fulfillment_rate"]
+
+    if selected_result["total_demand"] == 0:
+        severity = "NOT_APPLICABLE"
+        warning = "No demand during the simulation."
+
+    elif fulfillment < 60:
+        severity = "CRITICAL"
+        warning = (
+            "Severe disruption. None of the tested strategies "
+            "achieves an acceptable fulfillment rate."
+        )
+
+    elif fulfillment < 90:
+        severity = "WARNING"
+        warning = (
+            "Supply chain performance remains below "
+            "the target fulfillment rate."
+        )
+
+    else:
+        severity = "NORMAL"
+        warning = (
+            "The selected strategy meets the "
+            "target fulfillment rate."
+        )
+
+    if not recommendations:
+        if severity in ("CRITICAL", "WARNING"):
+            recommendations.append(
+                "Explore additional suppliers, shipment options "
+                "and inventory policies before making a decision."
+            )
+        else:
+            recommendations.append(
+                "Maintain the existing replenishment strategy."
+            )
+
     return {
+        "recommendations": recommendations,
+        "severity": severity,
+        "warning": warning,
+        "target_fulfillment_rate": 90,
         "scenarios": scenarios,
+        "recovery_strategies": recovery_results,
+        "best_recovery_id": best_recovery_id,
+        "best_recovery_name": recovery["strategy_name"],
         "best_strategy": best_strategy,
         "fulfillment_improvement": round(
             recovery["fulfillment_rate"]
             - disruption["fulfillment_rate"],
             2,
         ),
+        "stockout_days_reduced": (
+            disruption["stockout_days"]
+            - recovery["stockout_days"]
+        ),
+        "unfulfilled_demand_reduced": (
+            disruption["unfulfilled_demand"]
+            - recovery["unfulfilled_demand"]
+        ),
     }
-
 # ============================================================
 # MODEL MONITORING ENDPOINT
 # ============================================================
@@ -491,6 +615,53 @@ def get_monitoring_status():
             "status": "error",
             "message": "Unable to read monitoring report.",
             "results": [],
+        }
+
+@app.get("/retraining/trigger")
+def get_retraining_trigger():
+    import json
+    import os
+    from pathlib import Path
+    from datetime import datetime, timezone
+
+    state_dir = Path(
+        os.getenv(
+            "RETRAINING_STATE_DIR",
+            "retraining/state"
+        )
+    )
+
+    report_file = state_dir / "latest_trigger.json"
+
+    if not report_file.exists():
+        return {
+            "status": "unavailable",
+            "message": "No retraining trigger report available."
+        }
+
+    try:
+        report = json.loads(
+            report_file.read_text(encoding="utf-8")
+        )
+
+        updated_at = datetime.fromisoformat(
+            report["updated_at"]
+        )
+
+        age = (
+            datetime.now(timezone.utc) - updated_at
+        ).total_seconds()
+
+        report["report_status"] = (
+            "available" if 0 <= age <= 600 else "stale"
+        )
+
+        return report
+
+    except (OSError, ValueError, KeyError, TypeError):
+        return {
+            "status": "error",
+            "message": "Unable to read retraining trigger report."
         }
 
 @app.get("/retraining/status")

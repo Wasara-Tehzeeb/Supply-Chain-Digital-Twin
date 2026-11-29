@@ -66,6 +66,9 @@ class SupplyChainNetwork:
 
         shipped = self.nodes[source].send_stock(quantity)
 
+        if shipped <= 0:
+            return
+
         shipment = {
             "source": source,
             "destination": destination,

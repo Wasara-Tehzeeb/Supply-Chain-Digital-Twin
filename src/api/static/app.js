@@ -1,3 +1,4 @@
+
 // ============================================================
 // COMMON FUNCTIONS
 // ============================================================
@@ -84,6 +85,10 @@ function showTab(tabId, button) {
     document.getElementById(tabId).classList.remove("hidden");
 
     button.classList.add("active");
+
+    if (tabId === "monitoring") {
+        loadMonitoring();
+    }
 }
 
 
@@ -306,7 +311,7 @@ Final Retailer Stock: ${data.final_inventory.Retailer}`
 
 
 // ============================================================
-// SCENARIO COMPARISON
+// SCENARIO COMPARISON AND RECOVERY RECOMMENDATIONS
 // ============================================================
 
 async function compareScenarios() {
@@ -317,7 +322,16 @@ async function compareScenarios() {
     }
 
     showResult("comparison-result", "Comparing scenarios...");
+
     fillTable("comparison-body", []);
+    fillTable("recovery-strategies-body", []);
+
+    const recoverySection = document.getElementById(
+        "recovery-strategies-section"
+    );
+
+    recoverySection.classList.add("hidden");
+    recoverySection.hidden = true;
 
     try {
         const data = await requestAPI(
@@ -326,6 +340,10 @@ async function compareScenarios() {
         );
 
         const { baseline, disruption, recovery } = data.scenarios;
+
+        // ----------------------------------------------------
+        // BASELINE, DISRUPTION AND RECOVERY COMPARISON
+        // ----------------------------------------------------
 
         const metrics = [
             ["Daily Demand", "daily_demand"],
@@ -348,18 +366,95 @@ async function compareScenarios() {
             ])
         );
 
-        const recommendation = data.fulfillment_improvement > 0
-            ? "Use the tested recovery strategy."
-            : "Keep the existing replenishment strategy.";
+        // ----------------------------------------------------
+        // ALL RECOVERY STRATEGIES
+        // ----------------------------------------------------
+
+        const recoveryStrategies = Object.entries(
+            data.recovery_strategies || {}
+        );
+
+        if (recoveryStrategies.length > 0) {
+
+            fillTable(
+                "recovery-strategies-body",
+                recoveryStrategies.map(([strategyId, result]) => {
+
+                    let decision = "TESTED";
+
+                    if (strategyId === data.best_recovery_id) {
+                        decision = data.best_strategy === "recovery"
+                            ? "RECOMMENDED"
+                            : "BEST ALTERNATIVE";
+                    }
+
+                    return [
+                        result.strategy_name,
+                        `${Number(result.fulfillment_rate).toFixed(2)}%`,
+                        result.stockout_days,
+                        result.unfulfilled_demand,
+                        `${result.supplier_lead_time} days`,
+                        decision
+                    ];
+                })
+            );
+
+            recoverySection.classList.remove("hidden");
+            recoverySection.hidden = false;
+        }
+
+        // ----------------------------------------------------
+        // SELECTED RECOVERY STRATEGY
+        // ----------------------------------------------------
+
+        const selectedStrategy = data.best_strategy === "recovery"
+            ? data.best_recovery_name
+            : "Existing Replenishment Strategy";
+
+        const selectedResult = data.scenarios[data.best_strategy];
+
+        const recommendations = (data.recommendations || [])
+            .map((action, index) => `${index + 1}. ${action}`)
+            .join("\n");
+
+        const recommendationText = recommendations
+            || "No additional recommendations available.";
+
+        // ----------------------------------------------------
+        // ACTIONABLE RECOMMENDATIONS AND WARNINGS
+        // ----------------------------------------------------
 
         showResult(
             "comparison-result",
-            `Best Tested Disruption Strategy: ${data.best_strategy.toUpperCase()}
-Fulfillment Change: ${data.fulfillment_improvement} percentage points
-Recommendation: ${recommendation}`
+            `RECOMMENDED STRATEGY
+${selectedStrategy}
+
+PERFORMANCE SUMMARY
+Post-Recovery Severity: ${data.severity}
+Target Fulfillment: ${data.target_fulfillment_rate}%
+Disruption Fulfillment: ${disruption.fulfillment_rate}%
+Selected Fulfillment: ${selectedResult.fulfillment_rate}%
+Fulfillment Improvement: ${data.fulfillment_improvement} percentage points
+Stockout Days Reduced: ${data.stockout_days_reduced}
+Unfulfilled Demand Reduced: ${data.unfulfilled_demand_reduced} units
+
+ASSESSMENT
+${data.warning}
+
+RECOMMENDED ACTIONS
+${recommendationText}
+
+NOTE
+Recommendations are based on simulated scenarios.
+Actual costs and operational feasibility must be considered.
+Additional initial buffer stock assumes preparation before disruption.`,
+            data.severity === "CRITICAL"
         );
 
     } catch (error) {
+        recoverySection.classList.add("hidden");
+        recoverySection.hidden = true;
+
         showResult("comparison-result", error.message, true);
     }
 }
@@ -369,7 +464,144 @@ Recommendation: ${recommendation}`
 // MODEL MONITORING
 // ============================================================
 
+function updateDriftAlerts(data) {
+    const panel = document.getElementById("drift-alerts");
+
+    panel.className = "drift-alert pending";
+
+    if (data.status === "stale") {
+        panel.textContent =
+            "MONITORING REPORT STALE\n" +
+            "Waiting for an updated drift report.";
+        return;
+    }
+
+    if (data.status !== "available") {
+        panel.textContent =
+            "MONITORING PENDING\n" +
+            "Monitoring report is currently unavailable.";
+        return;
+    }
+
+    const results = data.results || [];
+
+    const detected = results.filter(
+        item => item.status === "completed"
+            && item.drift_detected === true
+    );
+
+    if (detected.length > 0) {
+        panel.className = "drift-alert critical";
+
+        panel.textContent = detected.map(item => {
+            return `DRIFT DETECTED
+Model: ${item.model}
+Drift Type: ${item.drift_type}
+Drift Share: ${(item.drift_share * 100).toFixed(2)}%
+Threshold: ${(item.drift_threshold * 100).toFixed(2)}%
+Alert Status: ${item.alert_status}`;
+        }).join("\n\n");
+
+        return;
+    }
+
+    if (
+        results.length !== 4 ||
+        results.some(item =>
+            item.status !== "completed" ||
+            item.drift_detected !== false
+        )
+    ) {
+        panel.textContent =
+            "MONITORING PENDING\n" +
+            "Some drift checks are incomplete or unavailable.";
+        return;
+    }
+
+    panel.className = "drift-alert normal";
+
+    panel.textContent =
+        "NO DRIFT DETECTED\n" +
+        "All monitored distributions are within acceptable thresholds.";
+}
+
+async function loadRetrainingTrigger() {
+    const panel = document.getElementById("trigger-result");
+    const tableBody = document.getElementById("trigger-data-body");
+
+    tableBody.textContent = "";
+
+    try {
+        const data = await requestAPI("/retraining/trigger");
+
+        panel.className = "drift-alert pending";
+
+        if (data.status === "unavailable" || data.status === "error") {
+            panel.textContent =
+                data.message || data.reason ||
+                "Retraining trigger information unavailable.";
+            return;
+        }
+
+        const driftEvents = (data.drift_events || []).map(event =>
+            `${event.model.toUpperCase()} - ${
+                event.drift_type.replace(/_/g, " ")
+            } (${(event.drift_share * 100).toFixed(1)}%)`
+        );
+
+        if (data.report_status === "available") {
+            if (data.status === "failed") {
+                panel.className = "drift-alert critical";
+            } else if (data.status === "success") {
+                panel.className = "drift-alert normal";
+            }
+        }
+
+        panel.textContent = [
+            `STATUS: ${data.status.toUpperCase()}`,
+            `Execution Mode: ${
+                data.dry_run === true ? "DRY RUN" :
+                data.dry_run === false ? "AUTOMATED EXECUTION" :
+                "UNKNOWN"
+            }`,
+            `Trigger conditions satisfied: ${
+                data.should_retrain === true ? "Yes" :
+                data.should_retrain === false ? "No" : "Unknown"
+            }`,
+            `Reason: ${data.reason || "Not available"}`,
+            `Detected drift: ${driftEvents.join(", ") || "None"}`,
+            `Last updated: ${new Date(data.updated_at).toLocaleString()}`,
+            `Report status: ${data.report_status.toUpperCase()}`
+        ].join("\n");
+
+        for (const [name, dataset] of Object.entries(data.labeled_data || {})) {
+            const row = document.createElement("tr");
+
+            const values = [
+                name.toUpperCase(),
+                dataset.rows ?? "N/A",
+                dataset.minimum_required ?? "N/A",
+                dataset.ready ? "READY" : "NOT READY"
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+
+            tableBody.appendChild(row);
+        }
+
+    } catch (error) {
+        panel.className = "drift-alert pending";
+        panel.textContent = "Unable to load retraining trigger information.";
+    }
+}
+
 async function loadMonitoring() {
+    await loadRetrainingTrigger();
+
     showResult("health-result", "Checking model health...");
     showResult("drift-summary", "Loading drift reports...");
     showResult("retraining-result", "Loading retraining status...");
@@ -381,17 +613,30 @@ async function loadMonitoring() {
     if (health) {
         showResult(
             "health-result",
-            `API Status: ${health.status.toUpperCase()}`
+            [
+                `API Status: ${health.status.toUpperCase()}`,
+                "",
+                "DEMAND FORECASTING MODEL",
+                `Status: ${health.demand_model_loaded ? "LOADED" : "NOT LOADED"}`,
+                `Version: ${health.demand_model_version || "N/A"}`,
+                "",
+                "SUPPLIER DELAY PREDICTION MODEL",
+                `Status: ${health.supplier_model_loaded ? "LOADED" : "NOT LOADED"}`,
+                `Version: ${health.supplier_model_version || "N/A"}`
+            ].join("\n")
         );
     } else {
         showResult("health-result", "API unavailable.", true);
     }
 
-    // Drift monitoring
+    // --------------------------------------------------------
+    // DRIFT MONITORING
+    // --------------------------------------------------------
 
     try {
         const data = await requestAPI("/monitoring/status");
 
+        updateDriftAlerts(data);
         if (data.status === "available" || data.status === "stale") {
 
             showResult(
@@ -430,9 +675,12 @@ Last Updated: ${new Date(data.generated_at).toLocaleString()}`
 
     } catch (error) {
         showResult("drift-summary", error.message, true);
+        updateDriftAlerts({ status: "error" });
     }
 
-    // Retraining status
+    // --------------------------------------------------------
+    // RETRAINING AND MODEL PROMOTION
+    // --------------------------------------------------------
 
     try {
         const data = await requestAPI("/retraining/status");
@@ -443,18 +691,44 @@ Last Updated: ${new Date(data.generated_at).toLocaleString()}`
                 "No retraining records available."
             );
 
-        } else {
+        } else if (data.status === "error") {
             showResult(
                 "retraining-result",
-                `Retraining Status: ${data.status}
-Evaluation Status: ${data.evaluation_status || "N/A"}
-Approved Models: ${(data.approved_models || []).join(", ") || "None"}
-Rejected Models: ${(data.rejected_models || []).join(", ") || "None"}
-Promotion Status: ${data.promotion_status || "N/A"}
-Deployment Status: ${data.deployment_status || "N/A"}
-Last Completed: ${data.finished_at
-    ? new Date(data.finished_at).toLocaleString()
-    : "N/A"}`
+                "Unable to read retraining records.",
+                true
+            );
+
+        } else {
+            const formatStatus = value =>
+                (value || "N/A").replace(/_/g, " ").toUpperCase();
+
+            let outcome = "Awaiting final pipeline outcome.";
+
+            if (data.deployment_status === "success") {
+                outcome = "Approved models successfully deployed.";
+            } else if (data.evaluation_status === "final_test_rejected") {
+                outcome = "Candidates rejected. Existing champion models retained.";
+            } else if (data.status === "failed") {
+                outcome = "Retraining pipeline failed.";
+            }
+
+            showResult(
+                "retraining-result",
+                [
+                    "LATEST RETRAINING BATCH",
+                    "",
+                    `Pipeline Execution: ${formatStatus(data.status)}`,
+                    `Model Evaluation: ${formatStatus(data.evaluation_status)}`,
+                    `Approved Models: ${(data.approved_models || []).join(", ").toUpperCase() || "None"}`,
+                    `Rejected Models: ${(data.rejected_models || []).join(", ").toUpperCase() || "None"}`,
+                    `Model Promotion: ${formatStatus(data.promotion_status)}`,
+                    `Model Deployment: ${formatStatus(data.deployment_status)}`,
+                    "",
+                    `Started: ${data.started_at ? new Date(data.started_at).toLocaleString() : "N/A"}`,
+                    `Completed: ${data.finished_at ? new Date(data.finished_at).toLocaleString() : "N/A"}`,
+                    "",
+                    `Outcome: ${outcome}`
+                ].join("\n")
             );
         }
 
@@ -468,4 +742,21 @@ Last Completed: ${data.finished_at
 // INITIALIZATION
 // ============================================================
 
+document.getElementById("recovery-strategies-section").hidden = true;
+
 checkHealth();
+
+// ============================================================
+// AUTOMATIC MONITORING REFRESH
+// ============================================================
+
+setInterval(() => {
+    const monitoringTab = document.getElementById("monitoring");
+
+    if (
+        !document.hidden &&
+        !monitoringTab.classList.contains("hidden")
+    ) {
+        loadMonitoring();
+    }
+}, 30000);

@@ -12,10 +12,60 @@ from src.pipeline.config import ROOT
 
 from src.pipeline.retraining_controller import (
     process_retraining,
+    evaluate_retraining_trigger,
 )
 
 
 MAX_REPORT_AGE = 600
+
+def save_trigger_status(status, decision=None, result=None, dry_run=None):
+
+    state_dir = ROOT / "retraining" / "state"
+    state_dir.mkdir(parents=True, exist_ok=True)
+
+    status_file = state_dir / "latest_trigger.json"
+    temp_file = state_dir / "latest_trigger.tmp"
+
+    decision = decision or {}
+    result = result or {}
+
+    report = {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "status": status,
+        "dry_run": dry_run,
+        "should_retrain": decision.get("should_retrain"),
+        "reason": result.get("reason") or decision.get("reason"),
+        "drift_events": [
+            {
+                "model": event.get("model"),
+                "drift_type": event.get("drift_type"),
+                "drift_share": event.get("drift_share"),
+            }
+            for event in decision.get("drift_events", [])
+        ],
+        "labeled_data": {
+            name: {
+                key: item.get(key)
+                for key in [
+                    "available",
+                    "rows",
+                    "minimum_required",
+                    "ready",
+                ]
+            }
+            for name, item in decision.get(
+                "labeled_data", {}
+            ).items()
+        },
+        "batch_id": result.get("batch_id"),
+    }
+
+    temp_file.write_text(
+        json.dumps(report, indent=2),
+        encoding="utf-8",
+    )
+
+    temp_file.replace(status_file)
 
 RUNTIME_DIR = (
     ROOT / "retraining" / "deployment" / "runtime"
@@ -142,14 +192,37 @@ def start_scheduler(
 
                 results = read_monitoring_results()
 
+                decision = evaluate_retraining_trigger(results)
+
+                save_trigger_status(
+                    status="checking",
+                    decision=decision,
+                    dry_run=dry_run,
+                )
+
                 result = process_retraining(
                     results,
+                    dry_run=dry_run,
+                )
+
+                save_trigger_status(
+                    status=result.get("status", "unknown"),
+                    decision=decision,
+                    result=result,
                     dry_run=dry_run,
                 )
 
                 print(json.dumps(result, indent=2))
 
             except Exception as error:
+
+                save_trigger_status(
+                    status="error",
+                    result={
+                        "reason": "Retraining check failed"
+                    },
+                    dry_run=dry_run,
+                )
 
                 print("Retraining check failed:", error)
 
